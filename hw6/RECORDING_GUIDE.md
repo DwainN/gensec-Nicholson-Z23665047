@@ -1,71 +1,98 @@
 # Record once, under five minutes
 
-Before recording: open a terminal and Codex, sign in to GitHub, and check
-Python is installed. Use only fake examples. Prepare screen capture with
-microphone and webcam. Keep generation small; rehearse once. Do not claim
-the earlier preparation was an on-camera replay.
+Who did what:
 
-## 0:00-0:35 - Camera on and clone
+- **OpenAI Codex** (ChatGPT Work mode) built the committed `app.py` and
+  `test_app.py` and wrote the replay prompt.
+- **Claude Code** does the on-camera replay in the empty `hw6/replay/`
+  folder. Its output is new and may differ from the Codex files.
 
-Say: "I'm Dwain Nicholson. I used OpenAI Codex to build an offline Python
-password checker from prompts. It uses the standard library."
+Do not say Claude Code built the original. Do not say the earlier
+preparation was an on-camera replay.
 
-Clone into a NEW folder (do not overwrite your existing course checkout):
+## Before recording (off camera)
 
-```sh
-git clone https://github.com/DwainN/gensec-Nicholson-Z23665047.git hw6-recording
-cd hw6-recording/hw6
+1. Log in to the Claude Code CLI: run `claude`, then `/login`, then `/exit`.
+2. Check `hw6/replay/` is empty (`dir` shows nothing).
+3. Put the replay prompt (from `prompts.txt`) where you can copy it.
+4. Use only fake examples. Close other windows. Turn on mic and webcam.
+5. Make the terminal font large so screenshots are readable.
+
+## 0:00-0:25 - Intro and repo
+
+Say: "I'm Dwain Nicholson. OpenAI Codex built this offline Python password
+checker. Now I will replay the build with Claude Code from the same prompt."
+
+```powershell
+cd "D:\school\COT 4930\gensec-code"
+git pull
+git log --oneline -3
+cd hw6
 ```
 
-Private repository: authenticate normally; never show tokens on screen.
+## 0:25-0:50 - Show prompts
 
-## 0:35-0:55 - Show prompts
+```powershell
+Get-Content prompts.txt
+```
 
-Open prompts.txt. Explain the original short approval and that the longer
-replay specification consolidates the design. Read the security requirements
-briefly. Use the replay prompt section, not the historical context as a task.
+Say: the first two lines are my real messages to Codex. The longer replay
+prompt is a spec Codex wrote from the approved design. Point at the
+security rules.
 
-## 0:55-2:40 - Actually regenerate
+## 0:50-2:50 - Claude Code replay
 
-Make a clean sibling folder inside hw6 named replay. Open a NEW Codex session
-scoped to that empty folder. Paste the replay prompt from prompts.txt. Let
-Codex generate fresh app.py/test_app.py and run the checks. Do not simply
-run the already-committed app and call that regeneration. If generation
-exceeds the five-minute limit, simplify the prompt and record a new take.
-Capture readable screenshots of the actual prompt and all agent replies,
-including the generated-code views. Multiple images are better than tiny text.
+```powershell
+cd replay
+dir
+claude --setting-sources project,local
+```
 
-## 2:40-3:45 - Demo
+`dir` shows the folder is empty. `--setting-sources project,local` skips
+your personal hooks, so the session stays on topic. Paste the replay
+prompt. Approve each file write. Let Claude Code create `app.py` and
+`test_app.py` and run its checks. Talk over the wait. When it finishes,
+type `/exit`.
 
-In the replay folder run the generated test command, then:
+Do not run the committed Codex app and call it the replay. If the replay
+runs too long, record a new take.
 
-```sh
+## 2:50-3:45 - Run the replay output
+
+```powershell
+dir
+python -m unittest -v
 python app.py --demo
 python app.py
 ```
 
-Show common and repeated fake samples rated Weak, the long candidate, and
-the overlength rejection. Type a fake value into hidden input; explain why
-it does not echo. Generated code may differ, so use its actual run command.
+Show the Weak samples, the long candidate, and the overlength rejection.
+At the hidden prompt, type a fake value (example: `PurpleTiger!Lamp42`).
+Say why it does not show on screen. If Claude Code used a different run
+command, use its command.
 
-## 3:45-4:40 - Explain security and limitations
+## 3:45-4:40 - Security and limits
 
 Say in your own words: "It runs offline and doesn't save or print the input.
-It avoids password command-line arguments and never executes what is typed.
-It rejects control characters and invalid lengths. The rating is a simple
-heuristic. It has a small common-password list, no breach database, and can
-miss predictable long phrases. Python also can't guarantee clearing strings
-from memory. A stronger label doesn't mean a password is safe."
+It doesn't take passwords as command-line arguments and never runs what is
+typed. It rejects control characters and bad lengths. The rating is a simple
+heuristic. The common-password list is small, there is no breach database,
+and it can miss predictable long phrases. Python can't promise to clear
+strings from memory. A stronger label doesn't mean a password is safe."
+
+## 4:40-4:55 - Close
+
+Say: "Codex built the original. Claude Code rebuilt it from the same prompt
+on camera. Tests pass and the demo runs. Thanks."
 
 ## Finish after recording
 
-1. Upload to YouTube as Unlisted, and verify playback while signed out or
-   in incognito. Keep it no longer than five minutes.
-2. Put the actual URL alone in hw6/screencast_url.txt.
-3. Add the actual screenshots and URL to the Word draft (or required course
-   template); export PDF. Save the replay prompt you actually used if changed.
-4. Push the video URL and screenshots/replay files to the course repository.
-5. Upload the completed PDF to the Homework Canvas page before its deadline.
+1. Upload to YouTube as Unlisted. Check playback in an incognito window.
+   Keep it no longer than five minutes.
+2. Put the actual URL alone in `hw6/screencast_url.txt`.
+3. Add the screenshots and URL to the Word draft (or required course
+   template). Export PDF.
+4. Commit and push `replay/`, the screenshots, and the URL.
+5. Upload the PDF to the Homework Canvas page before its deadline.
 
-The assignment page's countdown is not a verified Canvas due date; check
-Canvas directly before deciding to delay submission.
+Check the real due date on Canvas.

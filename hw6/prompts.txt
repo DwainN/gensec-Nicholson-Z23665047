@@ -1,4 +1,5 @@
-Agent selected: OpenAI Codex in ChatGPT Work mode.
+Original build agent: OpenAI Codex in ChatGPT Work mode.
+Recorded replay agent: Claude Code (fresh session started in hw6/replay).
 
 ORIGINAL CONVERSATION INPUTS (verbatim user messages)
 1. yo can we do this?
@@ -7,10 +8,13 @@ ORIGINAL CONVERSATION INPUTS (verbatim user messages)
    Context: the assistant proposed a Python password-strength checker and the
    user authorized proceeding. Codex generated the code through file tools.
 
-REPLAY PROMPT (agent-prepared specification; paste into Codex during recording)
-This consolidates the approved app and implementation choices. It is not a
-claim that the user previously typed this longer prompt. The recorded replay
-and its screenshots must document its actual use.
+REPLAY PROMPT (agent-prepared specification; paste into a fresh Claude Code
+session during recording)
+Codex prepared this specification. It consolidates the approved app and
+implementation choices. It is not a claim that the user previously typed this
+longer prompt. The replay uses a different agent (Claude Code), so its output
+may differ from the Codex-built files. The recorded replay and its screenshots
+must document its actual use.
 
 Create an offline educational password-strength checker in Python 3.10+
 using only the standard library. Work in the current directory and create

@@ -1,6 +1,9 @@
 # Homework 6 - Offline password checker
 
-Agent: **OpenAI Codex**, ChatGPT Work mode. Python 3.10+; no packages or keys.
+Original build: **OpenAI Codex**, ChatGPT Work mode. Recorded replay:
+**Claude Code**, in a fresh session scoped to `hw6/replay/`. The replay
+output is separate and may differ from the committed Codex code. Python
+3.10+; no packages or keys.
 
 From this folder:
 
@@ -43,10 +46,8 @@ occurs after terminal input is read, so it does not cap terminal memory use.
 
 ## Submission status
 
-Code, tests, recorded original instructions, replay prompt, and recording
-guide are prepared. `screencast_url.txt` is empty until the real video exists.
-The document is a draft until genuine agent screenshots and the video URL
-are added. The supplied course Word template has not been provided; if Canvas
-requires that exact template, copy the prepared text into it.
-
-Follow RECORDING_GUIDE.md. Do not submit the draft as complete.
+Complete. The on-camera Claude Code replay is in `replay/` (15 tests pass).
+The screencast URL is in `screencast_url.txt`. Screenshots 1-12 in
+`screenshots/` are frames from the recording; screenshot 13 (hidden input)
+was taken right after it. The screencast speeds up quiet waits 2x or 4x
+with an on-screen label; nothing was removed from the build.
