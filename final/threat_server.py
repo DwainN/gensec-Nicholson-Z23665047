@@ -6,6 +6,8 @@ Exposes defensive threat-intelligence tools over MCP (STDIO transport):
 * ``check_abuseipdb``       - AbuseIPDB abuse-confidence lookup
 * ``check_greynoise``       - GreyNoise Community scanner / benign-service lookup
 * ``check_otx``             - AlienVault OTX threat-pulse lookup
+* ``triage_ip``             - all three lookups combined into one risk score and verdict
+* ``generate_block_rules``  - firewall commands for confirmed-bad IPs (text only, never executed)
 
 API keys are read from environment variables (see ``.env.example``); none are
 stored in source code.
@@ -29,6 +31,10 @@ mcp = FastMCP("ip-threat-triage", log_level="WARNING")
 LOG_DIR = Path(os.getenv("LOG_DIR") or BASE_DIR / "sample_logs").resolve()
 HTTP_TIMEOUT_SECONDS = 10
 
+# Verdict thresholds on the combined 0-100 risk score.
+BLOCK_THRESHOLD = 70
+INVESTIGATE_THRESHOLD = 30
+
 # Log lines containing any of these markers count as failed / denied attempts.
 FAILURE_MARKERS = (
     "failed password",
@@ -39,6 +45,7 @@ FAILURE_MARKERS = (
     "deny",
 )
 IPV4_PATTERN = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+SUPPORTED_FIREWALLS = ("ufw", "iptables", "nftables")
 
 
 def _public_ip(value: str) -> str:
@@ -159,6 +166,75 @@ def _safe_lookup(lookup, ip: str, source: str) -> dict:
         return {"source": source, "error": f"network error: {exc.__class__.__name__}"}
 
 
+def score_findings(abuse: dict, greynoise: dict, otx: dict) -> dict:
+    """Combine the three source results into a 0-100 risk score and a verdict.
+
+    Weighting: AbuseIPDB confidence contributes up to 60 points, GreyNoise
+    classification adds 30 (malicious) or 10 (unknown scanner) or subtracts 20
+    (known benign service), and each OTX pulse adds 3 points (capped at 30).
+
+    Args:
+        abuse: Result of the AbuseIPDB lookup.
+        greynoise: Result of the GreyNoise lookup.
+        otx: Result of the OTX lookup.
+
+    Returns:
+        Dict with ``risk_score``, ``verdict`` (BLOCK / INVESTIGATE / ALLOW, or
+        UNKNOWN when every source failed), human-readable ``reasons`` and the
+        list of ``sources_unavailable``.
+    """
+    score = 0.0
+    reasons = []
+    unavailable = [result["source"] for result in (abuse, greynoise, otx) if "error" in result]
+
+    if "error" not in abuse:
+        confidence = abuse["abuse_confidence_score"]
+        score += 0.6 * confidence
+        reasons.append(f"AbuseIPDB confidence {confidence}% from {abuse['total_reports']} reports")
+        if abuse["is_whitelisted"]:
+            score -= 20
+            reasons.append("AbuseIPDB lists the IP as whitelisted")
+
+    if "error" not in greynoise:
+        classification = greynoise["classification"]
+        if classification == "malicious":
+            score += 30
+            reasons.append("GreyNoise classifies it as malicious")
+        elif greynoise.get("known_benign_service") or classification == "benign":
+            score -= 20
+            reasons.append("GreyNoise identifies it as a known benign service")
+        elif greynoise["seen_scanning"]:
+            score += 10
+            reasons.append("GreyNoise has seen it scanning the internet")
+
+    if "error" not in otx and otx["pulse_count"]:
+        score += min(otx["pulse_count"], 10) * 3
+        reasons.append(f"Referenced in {otx['pulse_count']} OTX threat pulses")
+
+    if len(unavailable) == 3:
+        # No evidence either way: never report "ALLOW" when every source failed.
+        return {
+            "risk_score": None,
+            "verdict": "UNKNOWN",
+            "reasons": ["All threat-intel sources failed; no evidence collected"],
+            "sources_unavailable": unavailable,
+        }
+
+    risk_score = round(max(0.0, min(100.0, score)))
+    if risk_score >= BLOCK_THRESHOLD:
+        verdict = "BLOCK"
+    elif risk_score >= INVESTIGATE_THRESHOLD:
+        verdict = "INVESTIGATE"
+    else:
+        verdict = "ALLOW"
+    return {
+        "risk_score": risk_score,
+        "verdict": verdict,
+        "reasons": reasons or ["No threat intelligence hits"],
+        "sources_unavailable": unavailable,
+    }
+
+
 @mcp.tool()
 def extract_ips_from_log(filename: str, max_ips: int = 10) -> dict:
     """Extract public IP addresses from a log file and rank them by failed attempts.
@@ -258,6 +334,75 @@ def check_otx(ip: str) -> dict:
         return _safe_lookup(_lookup_otx, _public_ip(ip), "otx")
     except ValueError as exc:
         return {"error": str(exc)}
+
+
+@mcp.tool()
+def triage_ip(ip: str) -> dict:
+    """Run AbuseIPDB, GreyNoise and OTX lookups on an IP and return a combined verdict.
+
+    Args:
+        ip: Public IPv4 or IPv6 address.
+
+    Returns:
+        Combined risk score (0-100), verdict (BLOCK / INVESTIGATE / ALLOW / UNKNOWN),
+        the reasons behind it, any unavailable sources, and the raw findings.
+    """
+    try:
+        ip = _public_ip(ip)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    abuse = _safe_lookup(_lookup_abuseipdb, ip, "abuseipdb")
+    greynoise = _safe_lookup(_lookup_greynoise, ip, "greynoise")
+    otx = _safe_lookup(_lookup_otx, ip, "otx")
+    return {"ip": ip, **score_findings(abuse, greynoise, otx), "findings": [abuse, greynoise, otx]}
+
+
+@mcp.tool()
+def generate_block_rules(ips: list[str], firewall: str = "ufw") -> dict:
+    """Generate firewall commands that block the given IPs.
+
+    The commands are returned as text for a human to review and run; this tool
+    never executes anything on the host.
+
+    Args:
+        ips: Public IP addresses to block.
+        firewall: One of "ufw", "iptables" or "nftables".
+
+    Returns:
+        Dict with the generated commands and any IPs rejected as invalid or non-public.
+    """
+    firewall = firewall.lower()
+    if firewall not in SUPPORTED_FIREWALLS:
+        return {"error": f"Unsupported firewall '{firewall}'. Use one of {SUPPORTED_FIREWALLS}"}
+
+    # Each template is (IPv4 command, IPv6 command).
+    templates = {
+        "ufw": ("sudo ufw insert 1 deny from {ip} comment 'threat-triage'",) * 2,
+        "iptables": (
+            "sudo iptables -I INPUT -s {ip} -j DROP",
+            "sudo ip6tables -I INPUT -s {ip} -j DROP",
+        ),
+        "nftables": (
+            "sudo nft add rule inet filter input ip saddr {ip} drop",
+            "sudo nft add rule inet filter input ip6 saddr {ip} drop",
+        ),
+    }
+    commands, rejected = [], []
+    for candidate in ips:
+        try:
+            ip = _public_ip(candidate)
+        except ValueError:
+            rejected.append(candidate)
+            continue
+        ipv4_template, ipv6_template = templates[firewall]
+        template = ipv6_template if ipaddress.ip_address(ip).version == 6 else ipv4_template
+        commands.append(template.format(ip=ip))
+    return {
+        "firewall": firewall,
+        "commands": commands,
+        "rejected": rejected,
+        "note": "Review before running. These commands were NOT executed.",
+    }
 
 
 if __name__ == "__main__":
