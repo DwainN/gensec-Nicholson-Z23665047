@@ -90,7 +90,10 @@ async def run_agent(single_query: str | None) -> None:
             tools = await load_mcp_tools(session)
             print(f"Connected to MCP server with tools: {', '.join(tool.name for tool in tools)}")
 
-            model = ChatGoogleGenerativeAI(model=os.getenv("GEMINI_MODEL") or DEFAULT_MODEL)
+            # max_retries rides out short Gemini overloads (HTTP 503 "high demand").
+            model = ChatGoogleGenerativeAI(
+                model=os.getenv("GEMINI_MODEL") or DEFAULT_MODEL, max_retries=6
+            )
             agent = create_react_agent(model=model, tools=tools, prompt=build_system_prompt())
 
             history: list = []  # conversation memory across turns
@@ -100,7 +103,17 @@ async def run_agent(single_query: str | None) -> None:
                     break
                 if not query:
                     continue
-                result = await agent.ainvoke({"messages": history + [("user", query)]})
+                try:
+                    result = await agent.ainvoke({"messages": history + [("user", query)]})
+                except Exception as exc:  # model overload, network error, bad key, ...
+                    # Keep the session alive: one failed call must not lose the history.
+                    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+                        exc = exc.exceptions[0]  # unwrap the task-group wrapper
+                    reason = (str(exc).strip() or type(exc).__name__)[:200].replace("\n", " ")
+                    print(f"\nGemini call failed ({reason}). Please try again.\n")
+                    if single_query:
+                        sys.exit(1)
+                    continue
                 print_new_messages(result["messages"][len(history):])
                 history = result["messages"]
                 if single_query:
