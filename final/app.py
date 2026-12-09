@@ -96,6 +96,7 @@ async def run_agent(single_query: str | None) -> None:
             )
             agent = create_react_agent(model=model, tools=tools, prompt=build_system_prompt())
 
+            failed = False  # set when a single-question run could not get an answer
             history: list = []  # conversation memory across turns
             while True:
                 query = single_query or input("You: ").strip()
@@ -112,12 +113,15 @@ async def run_agent(single_query: str | None) -> None:
                     reason = (str(exc).strip() or type(exc).__name__)[:200].replace("\n", " ")
                     print(f"\nGemini call failed ({reason}). Please try again.\n")
                     if single_query:
-                        sys.exit(1)
+                        failed = True
+                        break
                     continue
                 print_new_messages(result["messages"][len(history):])
                 history = result["messages"]
                 if single_query:
                     break
+    if failed:
+        sys.exit(1)  # single-question mode: tell the shell the question was not answered
 
 
 def main() -> None:
