@@ -26,7 +26,7 @@ from mcp.client.stdio import stdio_client
 BASE_DIR = Path(__file__).resolve().parent
 SERVER_SCRIPT = BASE_DIR / "threat_server.py"
 SKILL_FILE = BASE_DIR / "skills" / "ip-triage" / "SKILL.md"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash"
 EXIT_COMMANDS = {"exit", "quit", "q"}
 
 BASE_PROMPT = (
